@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Soccer ball favicon: classic truncated icosahedron front view -->
+  <circle cx="50" cy="50" r="48" fill="#ffffff" stroke="#1e293b" stroke-width="3"/>
+  <!-- Central pentagon -->
+  <polygon points="50,30 67.1,42.4 61.6,62.6 38.4,62.6 32.9,42.4" fill="#1e293b"/>
+  <!-- Surrounding pentagons -->
+  <polygon points="50,4 61.6,12.4 57.6,26 42.4,26 38.4,12.4" fill="#1e293b"/>
+  <polygon points="83.4,18 93.4,29 87.4,42.4 72.2,40.8 70,28.6" fill="#1e293b"/>
+  <polygon points="83.4,82 70.4,84.2 67,71.4 77,59.6 90.6,64" fill="#1e293b"/>
+  <polygon points="16.6,82 9.4,64 23,59.6 33,71.4 29.6,84.2" fill="#1e293b"/>
+  <polygon points="16.6,18 30,28.6 27.8,40.8 12.6,42.4 6.6,29" fill="#1e293b"/>
+</svg>
