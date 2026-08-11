@@ -10,17 +10,23 @@ import { ApiError } from '../../domain/errors'
 
 export const ESPN_PROXY_BASE_URL = '/.netlify/functions/espn-proxy'
 
+export type EspnHost = 'site' | 'core'
+
 export interface EspnClient {
-  /** GET the ESPN API `path` (e.g. `/teams`) with query params via the proxy. */
-  get(path: string, params?: Record<string, string>): Promise<unknown>
+  /**
+   * GET the ESPN API `path` (e.g. `/teams`) with query params via the proxy.
+   * `host` selects which ESPN host the proxy forwards to (`site` default).
+   */
+  get(path: string, params?: Record<string, string>, host?: EspnHost): Promise<unknown>
 }
 
 export function createEspnClient(): EspnClient {
   return {
-    async get(path, params = {}) {
+    async get(path, params = {}, host = 'site') {
       const search = new URLSearchParams()
       search.set('path', path)
       for (const [name, value] of Object.entries(params)) search.set(name, value)
+      if (host === 'core') search.set('host', 'core')
 
       let response: Response
       try {

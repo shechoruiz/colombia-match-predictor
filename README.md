@@ -31,18 +31,25 @@ App web de portafolio que predice resultados del fútbol colombiano (Liga BetPla
 | **Favicon balón** | ✅ Completo | PR 24, 28 |
 | **Fuente ESPN (temporada 2026 en vivo)** | ✅ Completo | PR 26 |
 | **Kickoff hora Bogotá (AM/PM) + reconcile por fixture** | ✅ Completo | PR 30 |
+| **Detalle de equipo + navegación + caché persistente** | ✅ Completo | PR 36 |
 
 ## Arranque rápido
 
 ```bash
-# Requisitos: Node 20+, npm 11+
+# Requisitos: Node 20+, npm 11+, CLI de Netlify
 
 # Instalar dependencias
 npm install
 
-# Iniciar desarrollo (Vite)
-npm run dev
+# Iniciar desarrollo con la fuente ESPN por defecto
+# (netlify dev sirve tanto Vite como la función proxy espn-proxy)
+npx netlify dev
 ```
+
+> **Importante:** con la fuente ESPN (default) NO uses `npm run dev` a secas — Vite
+> no sirve las Netlify Functions, la llamada a `/.netlify/functions/espn-proxy`
+> cae al fallback SPA y el catálogo de equipos falla. `netlify dev` es el comando
+> correcto. `npm run dev` sí sirve para las fuentes `mock` y `api-football`.
 
 > La app arranca con la fuente **ESPN** por defecto: temporada 2026 en vivo, **sin necesidad de claves**. Las claves de API-Football son solo para desarrollo y nunca se publican en el bundle.
 
@@ -73,8 +80,9 @@ node scripts/manage-keys.mjs set API_FOOTBALL_KEY <key>
 | Capacidad | Descripción |
 |-----------|-------------|
 | `fixtures` | Próximo fixture y resultados recientes por equipo (solo Primera A) |
+| `team-detail` | Al seleccionar un equipo: escudo, ciudad, estadio y récord actual (G-E-P + posición en la tabla) desde ESPN |
 | `match-prediction` | Resultado 1X2 con probabilidad, explicado en español ("Gana Atlético Nacional (48%)"), con modelo híbrido Poisson + Elo |
-| `prediction-history` | Últimas 5 predicciones validadas contra los resultados reales al tiempo completo, guardadas en `localStorage` (sin cuentas, sin backend) |
+| `prediction-history` | Últimas 5 predicciones validadas contra los resultados reales al tiempo completo, guardadas en `localStorage` (sin cuentas, sin backend); contador "N predicciones · M acertadas" |
 
 Una predicción **acierta** cuando el resultado real al tiempo completo coincide con el predicho (1X2) — no el marcador exacto.
 
@@ -103,13 +111,13 @@ src/
 ├── infrastructure/      # Adaptadores: ESPN, API-Football, caché, mock, TheSportsDB
 │   ├── espn/            # client (proxy), zod schemas, repositories (2026, sin key)
 │   ├── api-football/    # Zod schemas, client, repositories, cache-first
-│   ├── cache/           # ttlCache, dailyBudget (100 req/día, fail-fast)
+│   ├── cache/           # ttlCache, persistentTtlCache (localStorage), dailyBudget (100 req/día, fail-fast)
 │   ├── mock/            # Fuente simulada (8 equipos)
 │   ├── thesportsdb/     # crestClient
 │   └── historyRepository.ts  # localStorage (corrupt-safe, dedupe)
 ├── ui/                  # Presentación React + Tailwind
 │   ├── TeamGrid, TeamCard, NextMatchCard, PredictionPanel, HistorySection
-│   └── hooks/           # useTeams, useFixtures, usePrediction, useHistory
+│   └── hooks/           # useTeams, useFixtures, usePrediction, useHistory, useTeamDetail
 ├── app/                 # Composition root: App, queryClient, selección de fuente (di.ts)
 └── store/               # Zustand: selección de equipo
 
@@ -123,10 +131,11 @@ netlify/
 - [x] **Predicción 1X2** — modelo determinista Poisson + Elo con salida en español natural (nunca notación cruda 1X2)
 - [x] **Fuente de datos configurable** — `espn` (default, 2026, sin key) · `api-football` (dev, con key) · `mock` (simulada)
 - [x] **Proxy ESPN sin claves** — Netlify Function que aísla CORS/Akamai y cambia la fuente en un solo lugar
-- [x] **Caché-first con TTL** — equipos 24h, fixtures+resultados 15min; presupuesto diario (100 req/día, fail-fast) solo en API-Football
+- [x] **Caché-first persistente** — equipos 24h, fixtures+resultados y detalle de equipo 15min; sobrevive recargas vía `localStorage`; presupuesto diario (100 req/día, fail-fast) solo en API-Football
 - [x] **Kickoff en hora de Bogotá** — UTC-5 sin DST, 12h español con "a. m."/"p. m." (PR 30)
 - [x] **Validación y errores tipados** — Zod en el borde; `ValidationError`, `ApiRateLimitError`, `ApiError`
 - [x] **Historial** — cada predicción pendiente se reconcilia contra SU propio fixture (`getResultById`), acierto hit/miss/pending con `H/(H+M)`; `localStorage` a prueba de corrupción
+- [x] **Detalle de equipo** — al seleccionar un escudo, la grilla se reemplaza por el detalle (escudo, nombre, ciudad/estadio, récord) con botón "← Regresar" a la selección
 - [x] **Flujo responsive completo** — grid → selección → panel de predicción → historial
 - [x] **Favicon balón** — SVG propio en `public/favicon.svg` (PR 24, 28)
 

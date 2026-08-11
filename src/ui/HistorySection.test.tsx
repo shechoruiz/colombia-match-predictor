@@ -1,7 +1,8 @@
 /**
  * Component tests for HistorySection (spec prediction-history: hit/miss/pending
- * badges, aggregate H/(H+M) with pending excluded, loading/error/empty states).
- * Pure presentational props — the hook hands in records and the summary.
+ * badges, "total predicciones · acertadas" counter with pending included in the
+ * total, loading/error/empty states). Pure presentational props — the hook
+ * hands in records and the summary.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -36,13 +37,20 @@ function renderSection(props: Partial<HistorySectionProps> = {}): void {
 }
 
 describe('HistorySection', () => {
-  it('shows the aggregate as H/(H+M) excluding pending records', () => {
+  it('shows the total predictions (including pending) and the resolved hits', () => {
     renderSection({
       records: [record('a', 'hit'), record('b', 'miss'), record('c', 'hit'), record('d', 'pending')],
       summary: { hits: 2, misses: 1, pending: 1, window: 3 },
     })
-    expect(screen.getByText('2/3')).toBeInTheDocument()
-    expect(screen.getByText(/acertadas/)).toBeInTheDocument()
+    expect(screen.getByText('4 predicciones · 2 acertadas')).toBeInTheDocument()
+  })
+
+  it('uses singular wording for a single prediction and a single hit', () => {
+    renderSection({
+      records: [record('a', 'hit')],
+      summary: { hits: 1, misses: 0, pending: 0, window: 1 },
+    })
+    expect(screen.getByText('1 predicción · 1 acertada')).toBeInTheDocument()
   })
 
   it('renders a hit badge, a miss badge and a pending badge for the records', () => {

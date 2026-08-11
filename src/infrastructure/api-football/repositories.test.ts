@@ -85,6 +85,10 @@ describe('createApiFootballRepository (MSW integration)', () => {
     server.use(http.get(`${API_FOOTBALL_URL}/fixtures`, () => HttpResponse.json({ response: [] })))
     await expect(repo.getResultById('9999')).resolves.toBeNull()
   })
+
+  it('reports no team detail (API-Football is not a team-detail source)', async () => {
+    await expect(repo.getTeamDetail('2893')).resolves.toBeNull()
+  })
 })
 
 describe('pure domain mappers', () => {

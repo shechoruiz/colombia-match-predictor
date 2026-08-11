@@ -4,7 +4,7 @@
  * cache) implement these; the application layer never imports infrastructure.
  * Only domain types cross this boundary.
  */
-import type { Fixture, MatchResult, Team } from '../../domain/football/model'
+import type { Fixture, MatchResult, Team, TeamDetail } from '../../domain/football/model'
 
 /** Next scheduled fixture plus the last-N FINISHED results for one team. */
 export interface NextAndRecent {
@@ -14,6 +14,8 @@ export interface NextAndRecent {
 
 export interface TeamRepository {
   getTeams(): Promise<Team[]>
+  /** Detail block for one team (venue + current record), or null when unknown. */
+  getTeamDetail(teamId: string): Promise<TeamDetail | null>
 }
 
 export interface FixtureRepository {

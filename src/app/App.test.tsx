@@ -4,19 +4,27 @@
  * use cases; verifies the end-to-end flow the user sees.
  */
 import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App } from './App'
 import { useTeamSelection } from '../store/teamSelection'
 import type { FootballUseCases } from '../application/useCases'
 import type { HistoryUseCases } from '../application/historyUseCase'
-import type { PredictionRecord, Team } from '../domain/football/model'
+import type { PredictionRecord, Team, TeamDetail } from '../domain/football/model'
 
 const TEAMS: Team[] = [
   { id: '2893', name: 'Atlético Nacional', crestUrl: null },
   { id: '2900', name: 'Millonarios', crestUrl: null },
 ]
+
+const TEAM_DETAIL: TeamDetail = {
+  teamId: '2893',
+  city: 'Valledupar',
+  stadium: 'Armando Maestre Pavajeau',
+  recordSummary: '0-1-2',
+  standingPosition: 15,
+}
 
 function createHistory(overrides?: Partial<HistoryUseCases>): HistoryUseCases {
   let store: PredictionRecord[] = []
@@ -58,6 +66,7 @@ function createUseCases(overrides?: Partial<FootballUseCases>): FootballUseCases
       { fixtureId: '6001', kickoffUtc: '2026-07-12T23:00:00Z', homeGoals: 3, awayGoals: 1, outcome: '1' as const },
       { fixtureId: '6002', kickoffUtc: '2026-07-13T21:00:00Z', homeGoals: 2, awayGoals: 0, outcome: '1' as const },
     ]),
+    getTeamDetail: vi.fn(async () => ({ ...TEAM_DETAIL })),
     ...overrides,
   }
 }
@@ -114,10 +123,39 @@ describe('App', () => {
 
     await user.click(await screen.findByRole('button', { name: /Atlético Nacional/ }))
 
-    expect(await screen.findByText('Millonarios')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Regresar/ })).toBeInTheDocument()
+    const nextMatchCard = await screen.findByLabelText('Próximo partido')
+    expect(within(nextMatchCard).getByText(/Millonarios/)).toBeInTheDocument()
     expect(await screen.findByText(/sábado, 15 de agosto/)).toBeInTheDocument()
     expect(await screen.findByText(/Marcador:/)).toBeInTheDocument()
     expect(screen.getByText(/Gana /)).toBeInTheDocument()
+  })
+
+  it('shows the venue and current record under the team title after selecting', async () => {
+    renderApp(createUseCases())
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Atlético Nacional/ }))
+
+    expect(await screen.findByText(/Valledupar/)).toBeInTheDocument()
+    expect(await screen.findByText(/Estadio Armando Maestre Pavajeau/)).toBeInTheDocument()
+    expect(await screen.findByText(/Récord: 0G-1E-2P/)).toBeInTheDocument()
+    expect(await screen.findByText(/15\.º en Liga BetPlay DIMAYOR/)).toBeInTheDocument()
+  })
+
+  it('hides the team grid after selecting a team and returns to it via Regresar', async () => {
+    renderApp(createUseCases())
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Atlético Nacional/ }))
+    await screen.findByRole('button', { name: /Regresar/ })
+
+    expect(screen.queryByRole('button', { name: /Atlético Nacional/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Regresar/ }))
+
+    expect(await screen.findByRole('button', { name: /Atlético Nacional/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Regresar/ })).not.toBeInTheDocument()
   })
 
   it('shows the grid error and retries when the catalog fails', async () => {

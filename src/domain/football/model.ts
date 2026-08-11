@@ -18,6 +18,16 @@ export interface Team {
   crestUrl: string | null
 }
 
+export interface TeamDetail {
+  teamId: string
+  city: string | null
+  stadium: string | null
+  /** W-T-L record summary, e.g. "0-1-2". */
+  recordSummary: string | null
+  /** Standing position as a number (e.g. 15), parsed from the standing summary. */
+  standingPosition: number | null
+}
+
 export interface Fixture {
   id: string
   home: string

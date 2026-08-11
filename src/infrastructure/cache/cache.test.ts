@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiRateLimitError } from '../../domain/errors'
-import type { Team } from '../../domain/football/model'
+import type { Team, TeamDetail } from '../../domain/football/model'
 import { createCachedFootballRepository } from '../api-football/cachedRepository'
 import type { FootballDataRepository } from '../api-football/repositories'
 import { withCacheFirst } from './cacheFirst'
@@ -126,6 +126,13 @@ describe('withBudgetGuard', () => {
 
 describe('createCachedFootballRepository', () => {
   const teams: Team[] = [{ id: '1', name: 'Atlético Nacional', crestUrl: 'https://c.com/an.png' }]
+  const teamDetail: TeamDetail = {
+    teamId: '9761',
+    city: 'Valledupar',
+    stadium: 'Armando Maestre Pavajeau',
+    recordSummary: '0-1-2',
+    standingPosition: 15,
+  }
 
   function sourceWithCounter(counter: { value: number }): FootballDataRepository {
     return {
@@ -141,6 +148,10 @@ describe('createCachedFootballRepository', () => {
         }
       },
       getResultById: async () => null,
+      getTeamDetail: async (teamId: string) => {
+        counter.value += 1
+        return { ...teamDetail, teamId }
+      },
     }
   }
 
@@ -187,6 +198,20 @@ describe('createCachedFootballRepository', () => {
     clock = 15 * 60 * 1000 + 1
     await repo.getResultById('f1')
     expect(counter.value).toBe(0)
+  })
+
+  it('caches a team detail within the TTL window and re-fetches once stale', async () => {
+    let clock = 0
+    const counter = { value: 0 }
+    const repo = createCachedFootballRepository(sourceWithCounter(counter), createTtlCache(() => clock))
+
+    expect(await repo.getTeamDetail('9761')).toEqual(teamDetail)
+    expect(await repo.getTeamDetail('9761')).toEqual(teamDetail)
+    expect(counter.value).toBe(1)
+
+    clock = 15 * 60 * 1000 + 1
+    await repo.getTeamDetail('9761')
+    expect(counter.value).toBe(2)
   })
 })
 
