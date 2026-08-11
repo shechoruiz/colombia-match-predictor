@@ -66,8 +66,15 @@ async function modeIs0600() {
   }
 }
 
+// Short public/demo keys (e.g. TheSportsDB free key "123") appear as plain
+// literals inside bundled/minified code, so scanning for them yields false
+// positives. Only enforce the dist-leak check for values long enough to be a
+// real secret (an actual provider key is far longer than any bundle literal).
+const MIN_DIST_KEY_LENGTH = 8
+
 async function assertKeyValueNotInDist(keyValue) {
   if (keyValue === '') return
+  if (keyValue.length < MIN_DIST_KEY_LENGTH) return
   try {
     await access(DIST_DIR, constants.F_OK)
   } catch {
