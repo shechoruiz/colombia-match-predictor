@@ -35,3 +35,6 @@ coverage/
 
 # CodeGraph local index (not project source)
 .codegraph/
+
+# Local documentation — not shipped to remote
+docs/
