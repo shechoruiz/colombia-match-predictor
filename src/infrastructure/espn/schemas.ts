@@ -1,0 +1,65 @@
+/**
+ * Zod boundary schemas for ESPN site-API responses (guía §11: validate at the
+ * edge, fail fast with a typed error). Covers the two endpoints the ESPN
+ * adapter uses — the team catalog and the scoreboard — so the wire format is
+ * known only here and in the proxy function.
+ */
+import { z } from 'zod'
+import { ValidationError } from '../../domain/errors'
+
+const espnTeamSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  logos: z.array(z.object({ href: z.string() })).nullable(),
+})
+
+export type TeamEntryApi = z.infer<typeof espnTeamSchema>
+
+export const teamsResponseSchema = z.object({
+  sports: z.array(
+    z.object({
+      leagues: z.array(
+        z.object({
+          teams: z.array(z.object({ team: espnTeamSchema })),
+        }),
+      ),
+    }),
+  ),
+})
+
+const competitorSchema = z.object({
+  homeAway: z.string(),
+  team: z.object({ id: z.string(), displayName: z.string() }),
+  score: z.string().nullable(),
+})
+
+const scoreboardEventSchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  status: z.object({ type: z.object({ name: z.string() }) }),
+  competitions: z.array(z.object({ competitors: z.array(competitorSchema) })),
+})
+
+export const scoreboardResponseSchema = z.object({
+  events: z.array(scoreboardEventSchema),
+})
+
+export type ScoreboardEventApi = z.infer<typeof scoreboardEventSchema>
+
+function parseResponse<S extends z.ZodType<unknown, unknown>>(source: string, raw: unknown, schema: S): z.output<S> {
+  const parsed = schema.safeParse(raw)
+  if (!parsed.success) {
+    const detail = parsed.error.issues.map((issue) => issue.message).join('; ')
+    throw new ValidationError(`${source} response rejected: ${detail}`)
+  }
+  return parsed.data
+}
+
+export function parseTeamsResponse(raw: unknown): TeamEntryApi[] {
+  const parsed = parseResponse('espn teams', raw, teamsResponseSchema)
+  return parsed.sports.flatMap((sport) => sport.leagues.flatMap((league) => league.teams.map((entry) => entry.team)))
+}
+
+export function parseScoreboardResponse(raw: unknown): ScoreboardEventApi[] {
+  return parseResponse('espn scoreboard', raw, scoreboardResponseSchema).events
+}

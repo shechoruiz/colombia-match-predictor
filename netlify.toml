@@ -1,11 +1,15 @@
 # Netlify deployment configuration
 # Continuous deployment: every PR creates a deploy preview; every merge to main
-# deploys the production site. No env vars required — production serves the mock
-# source by design (API keys are dev-only, never bundled).
+# deploys the production site. Production serves the ESPN data source (2026
+# Primera A) through the key-less `espn-proxy` function; API-Football stays a
+# dev-only source with keys never bundled.
 
 [build]
   command = "npm run build"
   publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
 
 # SPA fallback: let Vite client-side routing handle deep links.
 [[redirects]]
