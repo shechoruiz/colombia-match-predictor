@@ -7,6 +7,7 @@
  * pattern. Pure composition: calls the injected history use cases, never
  * storage.
  */
+import { useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { HistoryUseCases, RecordPredictionInput } from '../../application/historyUseCase'
 import { countHistory } from '../../domain/history/reconcile'
@@ -31,10 +32,13 @@ export function useHistory(teamId: string | null, history: HistoryUseCases): His
     staleTime: 0,
   })
 
-  function recordPrediction(input: RecordPredictionInput): void {
-    history.recordPrediction(input)
-    void queryClient.invalidateQueries({ queryKey: ['history'] })
-  }
+  const recordPrediction = useCallback(
+    (input: RecordPredictionInput): void => {
+      history.recordPrediction(input)
+      void queryClient.invalidateQueries({ queryKey: ['history'] })
+    },
+    [history, queryClient],
+  )
 
   const records = query.data ?? []
   return {

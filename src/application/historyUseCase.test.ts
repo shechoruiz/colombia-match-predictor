@@ -132,6 +132,38 @@ describe('createHistoryUseCases', () => {
     expect(reconciled.map((r) => r.status)).toEqual(['pending'])
   })
 
+  it('keeps a pending record pending when its fixture result lookup fails', async () => {
+    const repo = makeHistoryRepo()
+    repo.upsert(record('f1', '1'))
+    const fixtures: FixtureRepository = {
+      getNextAndRecent: vi.fn(async () => ({ next: null, results: [] })),
+      getResultById: vi.fn(async () => {
+        throw new Error('rate limited')
+      }),
+    }
+    const useCases = createHistoryUseCases({ history: repo, fixtures })
+
+    const reconciled = await useCases.reconcileHistory('2893')
+    expect(reconciled.map((r) => r.status)).toEqual(['pending'])
+  })
+
+  it('continues reconciling other records when one fixture lookup fails', async () => {
+    const repo = makeHistoryRepo()
+    repo.upsert(record('f1', '1'))
+    repo.upsert(record('f2', 'X'))
+    const fixtures: FixtureRepository = {
+      getNextAndRecent: vi.fn(async () => ({ next: null, results: [] })),
+      getResultById: vi.fn(async (fixtureId: string) => {
+        if (fixtureId === 'f1') throw new Error('rate limited')
+        return result('f2', '1')
+      }),
+    }
+    const useCases = createHistoryUseCases({ history: repo, fixtures })
+
+    const reconciled = await useCases.reconcileHistory('2893')
+    expect(reconciled.map((r) => r.status)).toEqual(['pending', 'miss'])
+  })
+
   it('leaves already-resolved records untouched while resolving pending ones', async () => {
     const repo = makeHistoryRepo()
     repo.upsert({ ...record('f1', '1'), status: 'hit' })

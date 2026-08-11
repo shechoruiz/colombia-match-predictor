@@ -5,6 +5,10 @@
  * bound, so old or non-selected-team fixtures reconcile too). Repositories are
  * injected (guía §12): a history store and the fixtures port — the application
  * layer never imports infrastructure.
+ *
+ * Reconcile is best-effort per record: a transient failure resolving one
+ * fixture (network, rate cap) leaves that record `pending` and never hides the
+ * stored history — records are client data that must always render.
  */
 import { reconcileOne } from '../domain/history/reconcile'
 import type { Outcome1X2, PredictionRecord } from '../domain/football/model'
@@ -58,10 +62,17 @@ export function createHistoryUseCases(repos: {
         reconciled.push(record)
         continue
       }
-      const result = await repos.fixtures.getResultById(record.fixtureId)
-      reconciled.push(
-        result === null ? record : { ...record, status: reconcileOne(record, result.outcome) },
-      )
+      try {
+        const result = await repos.fixtures.getResultById(record.fixtureId)
+        reconciled.push(
+          result === null ? record : { ...record, status: reconcileOne(record, result.outcome) },
+        )
+      } catch {
+        // Best-effort per record: a transient failure resolving this fixture
+        // (network, rate cap) keeps the record pending instead of hiding the
+        // whole stored history behind an error state.
+        reconciled.push(record)
+      }
     }
     const persisted = reconciled.map((record) => {
       repos.history.upsert(record)
