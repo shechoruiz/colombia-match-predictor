@@ -1,7 +1,8 @@
 /**
- * Cache-first, budget-guarded decorator around the API-Football repository
- * (design D5). TTL windows: teams 24h, fixtures+results 15min. The daily
- * budget guard fails fast before any upstream call once it is nearly spent.
+ * Cache-first decorator around a football repository (design D5). TTL windows:
+ * teams 24h, fixtures+results 15min. The daily budget guard is OPTIONAL: the
+ * api-football source passes a budget so it fails fast before burning its
+ * upstream cap; the key-less ESPN source omits it (free, uncapped).
  */
 import { withCacheFirst } from '../cache/cacheFirst'
 import { withBudgetGuard, type DailyBudget } from '../cache/dailyBudget'
@@ -14,7 +15,7 @@ const FIXTURES_TTL_MS = 15 * 60 * 1000
 export function createCachedFootballRepository(
   source: FootballDataRepository,
   cache: TtlCache,
-  budget: DailyBudget,
+  budget?: DailyBudget,
 ): FootballDataRepository {
   return {
     getTeams() {
@@ -22,7 +23,7 @@ export function createCachedFootballRepository(
         cache,
         key: 'teams',
         ttlMs: TEAMS_TTL_MS,
-        fetch: withBudgetGuard(budget, () => source.getTeams()),
+        fetch: budget === undefined ? () => source.getTeams() : withBudgetGuard(budget, () => source.getTeams()),
       })()
     },
     getNextAndRecent(teamId) {
@@ -30,7 +31,10 @@ export function createCachedFootballRepository(
         cache,
         key: `fixtures:${teamId}`,
         ttlMs: FIXTURES_TTL_MS,
-        fetch: withBudgetGuard(budget, () => source.getNextAndRecent(teamId)),
+        fetch:
+          budget === undefined
+            ? () => source.getNextAndRecent(teamId)
+            : withBudgetGuard(budget, () => source.getNextAndRecent(teamId)),
       })()
     },
   }

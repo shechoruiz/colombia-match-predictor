@@ -1,8 +1,12 @@
 /**
  * Composition root: selects the data source once at startup (design D6 + spec
- * "Mock/dev source switchable"). Key configured → API-Football (cache-first +
- * daily budget guard); otherwise → key-less mock. The UI layer depends only on
- * the application use cases, so swapping sources never touches it.
+ * "Mock/dev source switchable"). Selection order: explicit config → key
+ * configured → ESPN (the free, key-less 2026 season default). API-Football is
+ * cache-first + daily budget guard; ESPN is cache-first without a budget
+ * (no cap). There is NO runtime fallback to the mock source — an ESPN or
+ * API-Football failure surfaces as an error state, never silent data. The UI
+ * layer depends only on the application use cases, so swapping sources never
+ * touches it.
  */
 import { createFootballUseCases, type FootballUseCases } from '../application/useCases'
 import { createHistoryUseCases, type HistoryUseCases } from '../application/historyUseCase'
@@ -11,15 +15,19 @@ import { createCachedFootballRepository } from '../infrastructure/api-football/c
 import { createApiFootballRepository } from '../infrastructure/api-football/repositories'
 import { createDailyBudget, type DailyBudget } from '../infrastructure/cache/dailyBudget'
 import { createTtlCache } from '../infrastructure/cache/ttlCache'
-import { loadApiConfig, type ApiConfig } from '../infrastructure/config'
+import { loadApiConfig, type ApiConfig, type DataSourceKind } from '../infrastructure/config'
+import { createEspnClient } from '../infrastructure/espn/client'
+import { createEspnRepository } from '../infrastructure/espn/repositories'
 import { createHistoryRepository } from '../infrastructure/historyRepository'
 import { createMockSource } from '../infrastructure/mock/source'
 
-export type DataSourceKind = 'api-football' | 'mock'
+export type { DataSourceKind }
 
-/** Pure decision factor kept separate so the key→source rule is unit-testable. */
+/** Pure decision factor kept separate so the source-selection rule is unit-testable. */
 export function selectDataSourceKind(config: ApiConfig): DataSourceKind {
-  return config.apiFootballKey === undefined ? 'mock' : 'api-football'
+  if (config.dataSource !== undefined) return config.dataSource
+  if (config.apiFootballKey !== undefined) return 'api-football'
+  return 'espn'
 }
 
 export interface AppDataSources {
@@ -29,17 +37,13 @@ export interface AppDataSources {
 }
 
 export function createDataSources(config: ApiConfig = loadApiConfig()): AppDataSources {
-  if (selectDataSourceKind(config) === 'api-football') {
-    return createApiFootballSources(config)
-  }
-  const mock = createMockSource()
-  return {
-    kind: 'mock',
-    useCases: createFootballUseCases({ teams: mock.teams, fixtures: mock.fixtures }),
-    history: createHistoryUseCases({
-      history: defaultHistoryRepository(),
-      fixtures: mock.fixtures,
-    }),
+  switch (selectDataSourceKind(config)) {
+    case 'api-football':
+      return createApiFootballSources(config)
+    case 'espn':
+      return createEspnSources()
+    case 'mock':
+      return createMockSources()
   }
 }
 
@@ -51,6 +55,29 @@ function createApiFootballSources(config: ApiConfig): AppDataSources {
     kind: 'api-football',
     useCases: createFootballUseCases({ teams: cached, fixtures: cached }),
     history: createHistoryUseCases({ history: defaultHistoryRepository(), fixtures: cached }),
+  }
+}
+
+function createEspnSources(): AppDataSources {
+  const client = createEspnClient()
+  const source = createEspnRepository(client)
+  const cached = createCachedFootballRepository(source, createTtlCache())
+  return {
+    kind: 'espn',
+    useCases: createFootballUseCases({ teams: cached, fixtures: cached }),
+    history: createHistoryUseCases({ history: defaultHistoryRepository(), fixtures: cached }),
+  }
+}
+
+function createMockSources(): AppDataSources {
+  const mock = createMockSource()
+  return {
+    kind: 'mock',
+    useCases: createFootballUseCases({ teams: mock.teams, fixtures: mock.fixtures }),
+    history: createHistoryUseCases({
+      history: defaultHistoryRepository(),
+      fixtures: mock.fixtures,
+    }),
   }
 }
 
