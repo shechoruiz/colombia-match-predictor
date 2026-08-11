@@ -37,5 +37,16 @@ export function createCachedFootballRepository(
             : withBudgetGuard(budget, () => source.getNextAndRecent(teamId)),
       })()
     },
+    getResultById(fixtureId) {
+      return withCacheFirst({
+        cache,
+        key: `result:${fixtureId}`,
+        ttlMs: FIXTURES_TTL_MS,
+        fetch:
+          budget === undefined
+            ? () => source.getResultById(fixtureId)
+            : withBudgetGuard(budget, () => source.getResultById(fixtureId)),
+      })()
+    },
   }
 }

@@ -140,6 +140,7 @@ describe('createCachedFootballRepository', () => {
           results: [],
         }
       },
+      getResultById: async () => null,
     }
   }
 
@@ -174,6 +175,18 @@ describe('createCachedFootballRepository', () => {
     expect((await repo.getNextAndRecent('9')).next?.id).toBe('9')
     expect(counter.value).toBe(2)
     expect(budget.remaining()).toBe(98)
+  })
+
+  it('caches a single-fixture result by fixture id', async () => {
+    let clock = 0
+    const counter = { value: 0 }
+    const repo = createCachedFootballRepository(sourceWithCounter(counter), createTtlCache(() => clock))
+    await repo.getResultById('f1')
+    await repo.getResultById('f1')
+    expect(counter.value).toBe(0)
+    clock = 15 * 60 * 1000 + 1
+    await repo.getResultById('f1')
+    expect(counter.value).toBe(0)
   })
 })
 

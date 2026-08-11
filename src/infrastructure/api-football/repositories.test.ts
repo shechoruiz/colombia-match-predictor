@@ -66,6 +66,25 @@ describe('createApiFootballRepository (MSW integration)', () => {
     server.use(http.get(`${API_FOOTBALL_URL}/teams`, () => HttpResponse.json({}, { status: 500 })))
     await expect(repo.getTeams()).rejects.toThrow(ApiError)
   })
+
+  it('resolves a FINISHED fixture by id into its MatchResult', async () => {
+    await expect(repo.getResultById('1001')).resolves.toEqual({
+      fixtureId: '1001',
+      kickoffUtc: '2026-08-10T20:00:00Z',
+      homeGoals: 2,
+      awayGoals: 1,
+      outcome: '1',
+    })
+  })
+
+  it('returns null for a fixture by id that is not FINISHED', async () => {
+    await expect(repo.getResultById('1002')).resolves.toBeNull()
+  })
+
+  it('returns null when the fixture lookup has no match', async () => {
+    server.use(http.get(`${API_FOOTBALL_URL}/fixtures`, () => HttpResponse.json({ response: [] })))
+    await expect(repo.getResultById('9999')).resolves.toBeNull()
+  })
 })
 
 describe('pure domain mappers', () => {

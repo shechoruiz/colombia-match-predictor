@@ -46,6 +46,19 @@ export const scoreboardResponseSchema = z.object({
 
 export type ScoreboardEventApi = z.infer<typeof scoreboardEventSchema>
 
+const summaryCompetitionSchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  status: z.object({ type: z.object({ name: z.string() }) }),
+  competitors: z.array(competitorSchema),
+})
+
+export const summaryResponseSchema = z.object({
+  header: z.object({ competitions: z.array(summaryCompetitionSchema) }),
+})
+
+export type SummaryCompetitionApi = z.infer<typeof summaryCompetitionSchema>
+
 function parseResponse<S extends z.ZodType<unknown, unknown>>(source: string, raw: unknown, schema: S): z.output<S> {
   const parsed = schema.safeParse(raw)
   if (!parsed.success) {
@@ -62,4 +75,14 @@ export function parseTeamsResponse(raw: unknown): TeamEntryApi[] {
 
 export function parseScoreboardResponse(raw: unknown): ScoreboardEventApi[] {
   return parseResponse('espn scoreboard', raw, scoreboardResponseSchema).events
+}
+
+/** Returns the first competition under `header` — the single fixture requested by id. */
+export function parseSummaryResponse(raw: unknown): SummaryCompetitionApi {
+  const parsed = parseResponse('espn summary', raw, summaryResponseSchema)
+  const competition = parsed.header.competitions[0]
+  if (competition === undefined) {
+    throw new ValidationError('espn summary response has no competitions')
+  }
+  return competition
 }

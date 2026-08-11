@@ -1,10 +1,12 @@
 /**
  * History application use case (spec prediction-history: persist a prediction
- * record, then reconcile stored records against the last finished matches of
- * the selected team). Repositories are injected (guía §12): a history store
- * and the fixtures port — the application layer never imports infrastructure.
+ * record, then reconcile each stored record against the real full-time result
+ * of its own fixture, resolved individually by fixture id — no team-window
+ * bound, so old or non-selected-team fixtures reconcile too). Repositories are
+ * injected (guía §12): a history store and the fixtures port — the application
+ * layer never imports infrastructure.
  */
-import { reconcileRecords } from '../domain/history/reconcile'
+import { reconcileOne } from '../domain/history/reconcile'
 import type { Outcome1X2, PredictionRecord } from '../domain/football/model'
 import type { HistoryRepository } from '../infrastructure/historyRepository'
 import type { FixtureRepository } from './data/ports'
@@ -24,7 +26,7 @@ export interface RecordPredictionInput {
 export interface HistoryUseCases {
   readHistory(): PredictionRecord[]
   recordPrediction(input: RecordPredictionInput): PredictionRecord
-  reconcileHistory(teamId: string): Promise<PredictionRecord[]>
+  reconcileHistory(teamId: string | null): Promise<PredictionRecord[]>
 }
 
 export function createHistoryUseCases(repos: {
@@ -47,9 +49,20 @@ export function createHistoryUseCases(repos: {
     return record
   }
 
-  async function reconcileHistory(teamId: string): Promise<PredictionRecord[]> {
-    const { results } = await repos.fixtures.getNextAndRecent(teamId)
-    const reconciled = reconcileRecords(repos.history.readAll(), results)
+  async function reconcileHistory(teamId: string | null): Promise<PredictionRecord[]> {
+    void teamId
+    const records = repos.history.readAll()
+    const reconciled: PredictionRecord[] = []
+    for (const record of records) {
+      if (record.status !== 'pending') {
+        reconciled.push(record)
+        continue
+      }
+      const result = await repos.fixtures.getResultById(record.fixtureId)
+      reconciled.push(
+        result === null ? record : { ...record, status: reconcileOne(record, result.outcome) },
+      )
+    }
     const persisted = reconciled.map((record) => {
       repos.history.upsert(record)
       return record

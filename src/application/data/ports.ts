@@ -18,4 +18,6 @@ export interface TeamRepository {
 
 export interface FixtureRepository {
   getNextAndRecent(teamId: string): Promise<NextAndRecent>
+  /** Full-time result of one fixture by its id, or null when not FINISHED/unknown. */
+  getResultById(fixtureId: string): Promise<MatchResult | null>
 }

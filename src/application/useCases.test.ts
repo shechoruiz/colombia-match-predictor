@@ -25,7 +25,7 @@ function stubTeamRepository(teams: Team[]): TeamRepository {
 }
 
 function stubFixtureRepository(feed: NextAndRecent): FixtureRepository {
-  return { getNextAndRecent: async () => feed }
+  return { getNextAndRecent: async () => feed, getResultById: async () => null }
 }
 
 describe('createFootballUseCases', () => {

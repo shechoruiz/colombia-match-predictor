@@ -13,7 +13,8 @@ import type { HistoryStatus, MatchResult, PredictionRecord } from '../football/m
 /** The reconciliation window: only the latest N FINISHED results count. */
 export const RECONCILE_WINDOW_SIZE = 5
 
-function reconcileOne(record: PredictionRecord, outcome: MatchResult['outcome']): HistoryStatus {
+/** Pure comparison: a record is hit when its predicted 1X2 equals the real outcome. */
+export function reconcileOne(record: PredictionRecord, outcome: MatchResult['outcome']): HistoryStatus {
   return record.predictedOutcome === outcome ? 'hit' : 'miss'
 }
 

@@ -1,8 +1,8 @@
 /**
  * Tests for useHistory (guía §6: history records are client data but the hook
  * layers them behind TanStack Query so loading/error/retry come free, matching
- * the app's server-state pattern). Reconcile runs against the selected team's
- * recent results; recording a prediction invalidates and re-reads the history.
+ * the app's server-state pattern). Each record reconciles against its own
+ * fixture result; recording a prediction invalidates and re-reads the history.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
@@ -41,13 +41,14 @@ function makeHistory(records: PredictionRecord[]): HistoryUseCases {
 }
 
 describe('useHistory', () => {
-  it('starts empty when no history exists', async () => {
+  it('starts empty and reconciles the whole backlog when no team is selected', async () => {
     const history = makeHistory([])
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const { result } = renderHook(() => useHistory(null, history), {
       wrapper: createWrapper(client),
     })
     await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(history.reconcileHistory).toHaveBeenCalledWith(null)
     expect(result.current.records).toEqual([])
     expect(result.current.summary).toEqual({ hits: 0, misses: 0, pending: 0, window: 0 })
   })

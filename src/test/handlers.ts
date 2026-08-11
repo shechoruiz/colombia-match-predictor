@@ -61,6 +61,23 @@ export const espnScoreboardPayload = {
   ],
 }
 
+/** Single-fixture summary (GET /summary?event=<id>) for the same match as event 1001. */
+export const espnSummaryPayload = {
+  header: {
+    competitions: [
+      {
+        id: '1001',
+        date: '2000-01-01T20:00:00Z',
+        status: { type: { name: 'STATUS_FULL_TIME' } },
+        competitors: [
+          { homeAway: 'home', team: { id: '2893', displayName: 'Atlético Nacional' }, score: '2' },
+          { homeAway: 'away', team: { id: '2900', displayName: 'Millonarios' }, score: '1' },
+        ],
+      },
+    ],
+  },
+}
+
 export const teamsPayload = {
   response: [
     { team: { id: 2893, name: 'Atlético Nacional', logo: 'https://c.com/an.png' } },
@@ -115,12 +132,20 @@ const theSportsDbPayload = { teams: [{ idTeam: '1', strTeamBadge: 'https://c.com
 
 export const handlers = [
   http.get(`${API_FOOTBALL_URL}/teams`, () => HttpResponse.json(teamsPayload)),
-  http.get(`${API_FOOTBALL_URL}/fixtures`, () => HttpResponse.json(fixturesPayload)),
+  http.get(`${API_FOOTBALL_URL}/fixtures`, ({ request }) => {
+    const id = new URL(request.url).searchParams.get('id')
+    if (id !== null) {
+      const match = fixturesPayload.response.find((item) => String(item.fixture.id) === id)
+      return HttpResponse.json({ response: match === undefined ? [] : [match] })
+    }
+    return HttpResponse.json(fixturesPayload)
+  }),
   http.get(THESPORTSDB_SEARCH_URL, () => HttpResponse.json(theSportsDbPayload)),
   http.get(ESPN_PROXY_URL, ({ request }) => {
     const apiPath = new URL(request.url).searchParams.get('path')
     if (apiPath === '/teams') return HttpResponse.json(espnTeamsPayload)
     if (apiPath === '/scoreboard') return HttpResponse.json(espnScoreboardPayload)
+    if (apiPath === '/summary') return HttpResponse.json(espnSummaryPayload)
     return new HttpResponse(null, { status: 404 })
   }),
 ]

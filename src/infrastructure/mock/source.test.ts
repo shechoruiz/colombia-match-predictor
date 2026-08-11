@@ -87,4 +87,28 @@ describe('createMockSource', () => {
     expect(feed.next).toBeNull()
     expect(feed.results).toEqual([])
   })
+
+  it('resolves a FINISHED fixture by id into its MatchResult', async () => {
+    const source = createMockSource()
+
+    await expect(source.fixtures.getResultById('6001')).resolves.toEqual({
+      fixtureId: '6001',
+      kickoffUtc: '2026-07-12T23:00:00Z',
+      homeGoals: 2,
+      awayGoals: 1,
+      outcome: '1',
+    })
+  })
+
+  it('returns null for a fixture that is not FINISHED', async () => {
+    const source = createMockSource()
+
+    await expect(source.fixtures.getResultById('6101')).resolves.toBeNull()
+  })
+
+  it('returns null for an unknown fixture id', async () => {
+    const source = createMockSource()
+
+    await expect(source.fixtures.getResultById('9999')).resolves.toBeNull()
+  })
 })

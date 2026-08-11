@@ -1,9 +1,11 @@
 /**
- * History hook (design data flow + spec prediction-history: records reconcile
- * against the last finished matches of the selected team). Records are client
- * data, but we layer them behind TanStack Query so loading/error/retry and the
- * re-read-after-record invalidation come for free, matching the app pattern.
- * Pure composition: calls the injected history use cases, never storage.
+ * History hook (design data flow + spec prediction-history: each record
+ * reconciles against the real result of its own fixture by id, resolved
+ * individually — null teamId reconciles the whole backlog too). Records are
+ * client data, but we layer them behind TanStack Query so loading/error/retry
+ * and the re-read-after-record invalidation come for free, matching the app
+ * pattern. Pure composition: calls the injected history use cases, never
+ * storage.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { HistoryUseCases, RecordPredictionInput } from '../../application/historyUseCase'
@@ -19,14 +21,13 @@ export interface HistoryState {
   recordPrediction: (input: RecordPredictionInput) => void
 }
 
-/** Reads (or reconciles) the history; `teamId` null → just read the backlog. */
+/** Reconciles the history (selected team or whole backlog); `teamId` null → no team filter. */
 export function useHistory(teamId: string | null, history: HistoryUseCases): HistoryState {
   const queryClient = useQueryClient()
 
   const query = useQuery({
     queryKey: ['history', teamId],
-    queryFn: async () =>
-      teamId === null ? history.readHistory() : history.reconcileHistory(teamId),
+    queryFn: async () => history.reconcileHistory(teamId),
     staleTime: 0,
   })
 
