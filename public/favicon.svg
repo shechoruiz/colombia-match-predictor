@@ -1,12 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- Soccer ball favicon: classic truncated icosahedron front view -->
-  <circle cx="50" cy="50" r="48" fill="#ffffff" stroke="#1e293b" stroke-width="3"/>
+  <!-- Soccer ball favicon, API-football-inspired layout (dark shield +
+       high-contrast white ball). Recreated from scratch, not copied. -->
+  <!-- Dark circular shield for contrast at small sizes -->
+  <circle cx="50" cy="50" r="50" fill="#262b36"/>
+  <circle cx="50" cy="50" r="47" fill="#2f3542"/>
+  <!-- White ball -->
+  <circle cx="50" cy="50" r="38" fill="#ffffff" stroke="#262b36" stroke-width="3"/>
   <!-- Central pentagon -->
-  <polygon points="50,30 67.1,42.4 61.6,62.6 38.4,62.6 32.9,42.4" fill="#1e293b"/>
-  <!-- Surrounding pentagons -->
-  <polygon points="50,4 61.6,12.4 57.6,26 42.4,26 38.4,12.4" fill="#1e293b"/>
-  <polygon points="83.4,18 93.4,29 87.4,42.4 72.2,40.8 70,28.6" fill="#1e293b"/>
-  <polygon points="83.4,82 70.4,84.2 67,71.4 77,59.6 90.6,64" fill="#1e293b"/>
-  <polygon points="16.6,82 9.4,64 23,59.6 33,71.4 29.6,84.2" fill="#1e293b"/>
-  <polygon points="16.6,18 30,28.6 27.8,40.8 12.6,42.4 6.6,29" fill="#1e293b"/>
+  <polygon points="50,35 64.3,45.4 58.8,62.1 41.2,62.1 35.7,45.4" fill="#262b36"/>
+  <!-- Ring pentagons (partial, clipped by ball edge = classic look) -->
+  <polygon points="50,25 39.5,17.4 43.5,5.1 56.5,5.1 60.5,17.4" fill="#262b36"/>
+  <polygon points="73.8,42.3 77.8,30 90.7,30 94.7,42.3 84.2,49.9" fill="#262b36"/>
+  <polygon points="77.6,70.2 81.6,82.5 71.2,90.1 60.7,82.5 64.7,70.2" fill="#262b36"/>
+  <polygon points="39.3,82.5 28.8,90.1 18.4,82.5 22.4,70.2 35.3,70.2" fill="#262b36"/>
+  <polygon points="15.8,49.9 5.3,42.3 9.3,30 22.2,30 26.2,42.3" fill="#262b36"/>
 </svg>
