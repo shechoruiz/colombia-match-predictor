@@ -17,6 +17,7 @@ export interface NextAndRecent {
 export interface FootballDataRepository {
   getTeams(): Promise<Team[]>
   getNextAndRecent(teamId: string): Promise<NextAndRecent>
+  getResultById(fixtureId: string): Promise<MatchResult | null>
 }
 
 export function createApiFootballRepository(client: ApiFootballClient): FootballDataRepository {
@@ -28,6 +29,14 @@ export function createApiFootballRepository(client: ApiFootballClient): Football
     async getNextAndRecent(teamId) {
       const raw = await client.get('/fixtures', { team: teamId, last: '10', next: '1' })
       return splitFixtures(parseFixturesResponse(raw))
+    },
+    async getResultById(fixtureId) {
+      const raw = await client.get('/fixtures', { id: fixtureId })
+      const item = parseFixturesResponse(raw)[0]
+      if (item === undefined) return null
+      if (!FINISHED_STATUS_SHORTS.has(item.fixture.status.short)) return null
+      if (item.goals.home === null || item.goals.away === null) return null
+      return toDomainResult(item)
     },
   }
 }

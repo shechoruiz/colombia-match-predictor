@@ -23,6 +23,24 @@ function buildEvent(id: string, date: string, statusName: string, competitors: u
   return { id, date, status: { type: { name: statusName } }, competitions: [{ competitors }] }
 }
 
+function summaryPayload(competition: {
+  id: string
+  date: string
+  status: { type: { name: string } }
+  competitors: unknown[]
+}) {
+  return { header: { competitions: [competition] } }
+}
+
+function summaryCompetition(
+  id: string,
+  statusName: string,
+  competitors: unknown[],
+  date = '2000-01-01T20:00:00Z',
+) {
+  return { id, date, status: { type: { name: statusName } }, competitors }
+}
+
 function scoreboard(events: unknown[]): { events: unknown[] } {
   return { events }
 }
@@ -183,5 +201,99 @@ describe('espnScoreboardPayload fixture sanity', () => {
     const { next, results } = await repo.getNextAndRecent('2900')
     expect(next?.id).toBe(espnScoreboardPayload.events[1]?.id)
     expect(results).toHaveLength(1)
+  })
+})
+
+describe('createEspnRepository.getResultById', () => {
+  it('resolves a FINISHED fixture summary into its MatchResult', async () => {
+    const result = await repo.getResultById('1001')
+    expect(result).toEqual({
+      fixtureId: '1001',
+      kickoffUtc: '2000-01-01T20:00:00Z',
+      homeGoals: 2,
+      awayGoals: 1,
+      outcome: '1',
+    })
+  })
+
+  it('returns null when the summary status is not FINISHED', async () => {
+    server.use(
+      http.get(
+        ESPN_PROXY_URL,
+        () =>
+          HttpResponse.json(
+            summaryPayload(
+              summaryCompetition('s1', 'STATUS_SCHEDULED', [
+                competitor({ id: '2893', displayName: 'Nacional', homeAway: 'home', score: null }),
+                competitor({ id: '2900', displayName: 'Millonarios', homeAway: 'away', score: null }),
+              ]),
+            ),
+          ),
+      ),
+    )
+    await expect(repo.getResultById('s1')).resolves.toBeNull()
+  })
+
+  it('returns null when the summary has no home/away orientation', async () => {
+    server.use(
+      http.get(
+        ESPN_PROXY_URL,
+        () =>
+          HttpResponse.json(
+            summaryPayload(
+              summaryCompetition('s2', 'STATUS_FULL_TIME', [
+                competitor({ id: '2893', displayName: 'Nacional', homeAway: 'home', score: '2' }),
+              ]),
+            ),
+          ),
+      ),
+    )
+    await expect(repo.getResultById('s2')).resolves.toBeNull()
+  })
+
+  it('returns null when a score is missing', async () => {
+    server.use(
+      http.get(
+        ESPN_PROXY_URL,
+        () =>
+          HttpResponse.json(
+            summaryPayload(
+              summaryCompetition('s3', 'STATUS_FULL_TIME', [
+                competitor({ id: '2893', displayName: 'Nacional', homeAway: 'home', score: null }),
+                competitor({ id: '2900', displayName: 'Millonarios', homeAway: 'away', score: '1' }),
+              ]),
+            ),
+          ),
+      ),
+    )
+    await expect(repo.getResultById('s3')).resolves.toBeNull()
+  })
+
+  it('returns null when a score does not parse as a number', async () => {
+    server.use(
+      http.get(
+        ESPN_PROXY_URL,
+        () =>
+          HttpResponse.json(
+            summaryPayload(
+              summaryCompetition('s4', 'STATUS_FULL_TIME', [
+                competitor({ id: '2893', displayName: 'Nacional', homeAway: 'home', score: 'xyz' }),
+                competitor({ id: '2900', displayName: 'Millonarios', homeAway: 'away', score: '1' }),
+              ]),
+            ),
+          ),
+      ),
+    )
+    await expect(repo.getResultById('s4')).resolves.toBeNull()
+  })
+
+  it('returns null when the proxy 404s an unknown fixture id', async () => {
+    server.use(http.get(ESPN_PROXY_URL, () => new HttpResponse(null, { status: 404 })))
+    await expect(repo.getResultById('9999')).resolves.toBeNull()
+  })
+
+  it('surfaces a typed ValidationError on a malformed summary payload', async () => {
+    server.use(http.get(ESPN_PROXY_URL, () => HttpResponse.json({ header: {} })))
+    await expect(repo.getResultById('1')).rejects.toThrow(ValidationError)
   })
 })

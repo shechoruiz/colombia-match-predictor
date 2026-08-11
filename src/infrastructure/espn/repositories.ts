@@ -6,11 +6,19 @@
  * statuses (e.g. CANCELED/POSTPONED) and FINISHED events without a score are
  * filtered out rather than thrown, so one odd match never breaks the feed.
  */
+import { ApiError } from '../../domain/errors'
 import type { FixtureRepository, NextAndRecent, TeamRepository } from '../../application/data/ports'
 import type { Fixture, FixtureStatus, MatchResult, Team } from '../../domain/football/model'
 import { outcomeFromGoals } from '../api-football/repositories'
 import type { EspnClient } from './client'
-import { parseScoreboardResponse, parseTeamsResponse, type ScoreboardEventApi, type TeamEntryApi } from './schemas'
+import {
+  parseScoreboardResponse,
+  parseSummaryResponse,
+  parseTeamsResponse,
+  type ScoreboardEventApi,
+  type SummaryCompetitionApi,
+  type TeamEntryApi,
+} from './schemas'
 
 const NEXT_WINDOW_PAST_DAYS = 30
 const NEXT_WINDOW_FUTURE_DAYS = 60
@@ -38,6 +46,21 @@ export function createEspnRepository(client: EspnClient): TeamRepository & Fixtu
     async getNextAndRecent(teamId) {
       const raw = await client.get('/scoreboard', { dates: scoreboardDates() })
       return splitEvents(parseScoreboardResponse(raw), teamId)
+    },
+    async getResultById(fixtureId) {
+      let raw: unknown
+      try {
+        raw = await client.get('/summary', { event: fixtureId })
+      } catch (error) {
+        // An unknown/expired fixture id (HTTP 404 from the proxy) means "no
+        // resolvable result yet": the record stays pending rather than failing
+        // the whole reconciliation because one old fixture no longer exists.
+        if (error instanceof ApiError) return null
+        throw error
+      }
+      const competition = parseSummaryResponse(raw)
+      if (competition.status.type.name !== 'STATUS_FULL_TIME') return null
+      return summaryToDomainResult(fixtureId, competition)
     },
   }
 }
@@ -78,6 +101,29 @@ function toDomainResult(event: ScoreboardEventApi): MatchResult | null {
   return {
     fixtureId: event.id,
     kickoffUtc: event.date,
+    homeGoals,
+    awayGoals,
+    outcome: outcomeFromGoals(homeGoals, awayGoals),
+  }
+}
+
+/** FINISHED summary events without a home/away orientation or a score → null. */
+function summaryToDomainResult(
+  fixtureId: string,
+  competition: SummaryCompetitionApi,
+): MatchResult | null {
+  const home = competition.competitors.find((competitor) => competitor.homeAway === 'home')
+  const away = competition.competitors.find((competitor) => competitor.homeAway === 'away')
+  if (home === undefined || away === undefined) return null
+  if (home.score === null || away.score === null) return null
+
+  const homeGoals = Number.parseInt(home.score, 10)
+  const awayGoals = Number.parseInt(away.score, 10)
+  if (Number.isNaN(homeGoals) || Number.isNaN(awayGoals)) return null
+
+  return {
+    fixtureId,
+    kickoffUtc: competition.date,
     homeGoals,
     awayGoals,
     outcome: outcomeFromGoals(homeGoals, awayGoals),

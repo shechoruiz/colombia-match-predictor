@@ -34,7 +34,7 @@ describe('NextMatchCard', () => {
     renderCard({ fixture: FIXTURE })
     expect(screen.getByText(/Millonarios/)).toBeInTheDocument()
     expect(screen.getByText(/Atlético Nacional/)).toBeInTheDocument()
-    expect(screen.getByText('sábado, 15 de agosto · 22:00')).toBeInTheDocument()
+    expect(screen.getByText('sábado, 15 de agosto · 5:00 p. m.')).toBeInTheDocument()
   })
 
   it('shows a loading skeleton while fetching the fixture', () => {

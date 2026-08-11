@@ -35,6 +35,11 @@ export function createMockSource(): MockDataSources {
             .map(toMockResult),
         }
       },
+      async getResultById(fixtureId) {
+        const record = MOCK_FIXTURES.find((entry) => entry.fixture.id === fixtureId)
+        if (record === undefined || record.fixture.status !== 'FINISHED') return null
+        return toMockResult(record)
+      },
     },
   }
 }

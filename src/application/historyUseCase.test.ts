@@ -1,13 +1,19 @@
 /**
  * Unit tests for the history application use case (spec prediction-history:
- * persist a record when a prediction is made, then reconcile stored records
- * against the last finished reports of the selected team). Repositories are
- * injected (guía §12) so no localStorage or network runs here.
+ * persist a record when a prediction is made, then reconcile each stored
+ * record against the real full-time result of its own fixture, resolved
+ * individually by fixture id — no team-window bound). Repositories are
+ * injected (guía §12); the MSW `/summary` route exercises the real ESPN path.
  */
 import { describe, expect, it, vi } from 'vitest'
+import { http, HttpResponse } from 'msw'
 import type { FixtureRepository, NextAndRecent } from './data/ports'
 import type { MatchResult, PredictionRecord } from '../domain/football/model'
 import { createHistoryRepository, type HistoryRepository } from '../infrastructure/historyRepository'
+import { createEspnClient } from '../infrastructure/espn/client'
+import { createEspnRepository } from '../infrastructure/espn/repositories'
+import { ESPN_PROXY_URL } from '../test/handlers'
+import { server } from '../test/server'
 import { createHistoryUseCases } from './historyUseCase'
 
 function memoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
@@ -33,8 +39,18 @@ function record(fixtureId: string, predictedOutcome: PredictionRecord['predicted
   }
 }
 
-function stubFixtureRepo(feed: NextAndRecent): FixtureRepository {
-  return { getNextAndRecent: vi.fn(async () => feed) }
+function result(fixtureId: string, outcome: MatchResult['outcome']): MatchResult {
+  return { fixtureId, kickoffUtc: '2026-08-01T20:00:00Z', homeGoals: 2, awayGoals: 1, outcome }
+}
+
+function stubFixtureRepo(
+  feed: NextAndRecent,
+  resultsById: Record<string, MatchResult> = {},
+): FixtureRepository {
+  return {
+    getNextAndRecent: vi.fn(async () => feed),
+    getResultById: vi.fn(async (fixtureId: string) => resultsById[fixtureId] ?? null),
+  }
 }
 
 function makeRepo(storage: Pick<Storage, 'getItem' | 'setItem'>): HistoryRepository {
@@ -85,24 +101,26 @@ describe('createHistoryUseCases', () => {
     expect(records[0]?.predictedOutcome).toBe('2')
   })
 
-  it('reconcileHistory marks hits/misses against the selected team recent results', async () => {
+  it('reconcileHistory resolves each pending record against its own fixture result', async () => {
     const repo = makeHistoryRepo()
     repo.upsert(record('f1', '1'))
     repo.upsert(record('f2', 'X'))
-    const results: MatchResult[] = [
-      { fixtureId: 'f1', kickoffUtc: '2026-08-01T20:00:00Z', homeGoals: 2, awayGoals: 1, outcome: '1' },
-      { fixtureId: 'f2', kickoffUtc: '2026-08-02T20:00:00Z', homeGoals: 2, awayGoals: 1, outcome: '1' },
-    ]
+    const fixtures = stubFixtureRepo(
+      { next: null, results: [] },
+      { f1: result('f1', '1'), f2: result('f2', '1') },
+    )
     const useCases = createHistoryUseCases({
       history: repo,
-      fixtures: stubFixtureRepo({ next: null, results }),
+      fixtures,
     })
 
     const reconciled = await useCases.reconcileHistory('2893')
     expect(reconciled.map((r) => r.status)).toEqual(['hit', 'miss'])
+    expect(fixtures.getResultById).toHaveBeenCalledWith('f1')
+    expect(fixtures.getResultById).toHaveBeenCalledWith('f2')
   })
 
-  it('reconcileHistory leaves everything pending when the team has no finished results', async () => {
+  it('keeps a record pending when its fixture result is unknown', async () => {
     const repo = makeHistoryRepo()
     repo.upsert(record('f1', '1'))
     const useCases = createHistoryUseCases({
@@ -111,6 +129,85 @@ describe('createHistoryUseCases', () => {
     })
 
     const reconciled = await useCases.reconcileHistory('2893')
+    expect(reconciled.map((r) => r.status)).toEqual(['pending'])
+  })
+
+  it('leaves already-resolved records untouched while resolving pending ones', async () => {
+    const repo = makeHistoryRepo()
+    repo.upsert({ ...record('f1', '1'), status: 'hit' })
+    repo.upsert(record('f2', 'X'))
+    const fixtures = stubFixtureRepo({ next: null, results: [] }, { f2: result('f2', '1') })
+    const useCases = createHistoryUseCases({ history: repo, fixtures })
+
+    const reconciled = await useCases.reconcileHistory(null)
+    expect(reconciled.map((r) => r.status)).toEqual(['hit', 'miss'])
+    expect(fixtures.getResultById).toHaveBeenCalledTimes(1)
+  })
+
+  it('reconciles a pending record against the FINISHED result served by the MSW /summary route', async () => {
+    const repo = makeHistoryRepo()
+    repo.upsert(record('1001', '1'))
+    const useCases = createHistoryUseCases({
+      history: repo,
+      fixtures: createEspnRepository(createEspnClient()),
+    })
+
+    const reconciled = await useCases.reconcileHistory(null)
+    expect(reconciled).toHaveLength(1)
+    expect(reconciled[0]?.status).toBe('hit')
+  })
+
+  it('keeps a record pending when the MSW /summary route reports a non-FINISHED status', async () => {
+    server.use(
+      http.get(ESPN_PROXY_URL, ({ request }) => {
+        const apiPath = new URL(request.url).searchParams.get('path')
+        if (apiPath === '/summary') {
+          return HttpResponse.json({
+            header: {
+              competitions: [
+                {
+                  id: '9001',
+                  date: '2026-08-02T20:00:00Z',
+                  status: { type: { name: 'STATUS_SCHEDULED' } },
+                  competitors: [
+                    { homeAway: 'home', team: { id: '2893', displayName: 'A' }, score: null },
+                    { homeAway: 'away', team: { id: '2900', displayName: 'B' }, score: null },
+                  ],
+                },
+              ],
+            },
+          })
+        }
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
+    const repo = makeHistoryRepo()
+    repo.upsert(record('9001', '1'))
+    const useCases = createHistoryUseCases({
+      history: repo,
+      fixtures: createEspnRepository(createEspnClient()),
+    })
+
+    const reconciled = await useCases.reconcileHistory(null)
+    expect(reconciled.map((r) => r.status)).toEqual(['pending'])
+  })
+
+  it('keeps a record pending when the MSW /summary route 404s (unknown/expired fixture)', async () => {
+    server.use(
+      http.get(ESPN_PROXY_URL, ({ request }) => {
+        const apiPath = new URL(request.url).searchParams.get('path')
+        if (apiPath === '/summary') return new HttpResponse(null, { status: 404 })
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
+    const repo = makeHistoryRepo()
+    repo.upsert(record('9999', '1'))
+    const useCases = createHistoryUseCases({
+      history: repo,
+      fixtures: createEspnRepository(createEspnClient()),
+    })
+
+    const reconciled = await useCases.reconcileHistory(null)
     expect(reconciled.map((r) => r.status)).toEqual(['pending'])
   })
 })
