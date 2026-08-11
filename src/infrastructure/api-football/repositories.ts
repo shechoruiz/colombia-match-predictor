@@ -5,7 +5,7 @@
  * recent results, so we respect the daily request cap.
  */
 import { ValidationError } from '../../domain/errors'
-import type { Fixture, FixtureStatus, MatchResult, Outcome1X2, Team } from '../../domain/football/model'
+import type { Fixture, FixtureStatus, MatchResult, Outcome1X2, Team, TeamDetail } from '../../domain/football/model'
 import type { ApiFootballClient } from './client'
 import { parseFixturesResponse, parseTeamsResponse, type FixtureApiItem, type TeamEntryApi } from './schemas'
 
@@ -18,6 +18,7 @@ export interface FootballDataRepository {
   getTeams(): Promise<Team[]>
   getNextAndRecent(teamId: string): Promise<NextAndRecent>
   getResultById(fixtureId: string): Promise<MatchResult | null>
+  getTeamDetail(teamId: string): Promise<TeamDetail | null>
 }
 
 export function createApiFootballRepository(client: ApiFootballClient): FootballDataRepository {
@@ -37,6 +38,11 @@ export function createApiFootballRepository(client: ApiFootballClient): Football
       if (!FINISHED_STATUS_SHORTS.has(item.fixture.status.short)) return null
       if (item.goals.home === null || item.goals.away === null) return null
       return toDomainResult(item)
+    },
+    async getTeamDetail() {
+      // Not implemented: the key-less ESPN adapter is the source of team detail
+      // (venue + record); API-Football remains a fallback for fixtures/results.
+      return null
     },
   }
 }

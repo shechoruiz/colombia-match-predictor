@@ -1,8 +1,10 @@
 /**
  * Presentational history section (spec prediction-history: hit/miss/pending
- * badges, aggregate H/(H+M), loading/error/empty states, responsive). Pure
- * props — the hook computes records + summary and hands them in; no fetch or
- * storage here. The aggregate excludes pending records from the window.
+ * badges, "total predicciones · hits acertadas" counter, loading/error/empty
+ * states, responsive). Pure props — the hook computes records + summary and
+ * hands them in; no fetch or storage here. The counter shows the number of
+ * stored predictions (including pending) followed by the resolved hits, so it
+ * reflects what the user actually consulted.
  */
 import type { HistorySummary } from '../domain/history/reconcile'
 import type { PredictionRecord } from '../domain/football/model'
@@ -30,6 +32,18 @@ const BADGE_CLASSES: Record<HistoryStatus, string> = {
 
 function badgeClass(status: HistoryStatus): string {
   return BADGE_CLASSES[status]
+}
+
+function plural(count: number, singular: string, multiple: string): string {
+  return count === 1 ? singular : multiple
+}
+
+function formatCounter(total: number, hits: number): string {
+  return `${total} ${plural(total, 'predicción', 'predicciones')} · ${hits} ${plural(
+    hits,
+    'acertada',
+    'acertadas',
+  )}`
 }
 
 export function HistorySection({
@@ -87,9 +101,8 @@ export function HistorySection({
         </h2>
         <p className="text-sm text-neutral-700">
           <span className="font-semibold text-neutral-900">
-            {summary.hits}/{summary.window}
-          </span>{' '}
-          acertadas
+            {formatCounter(records.length, summary.hits)}
+          </span>
         </p>
       </div>
 

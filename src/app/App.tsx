@@ -1,8 +1,9 @@
 /**
  * App composition root (guía §8: pages orchestrate, hooks connect, components
  * render). Owns the grid→select→panel flow: teams from useTeams, the selected
- * team from the Zustand store, the prediction from usePrediction. Server data
- * never lives in local state — every selector reads from a hook.
+ * team from the Zustand store, the prediction from usePrediction. Selecting a
+ * team replaces the grid with a detail header (back button + team name); server
+ * data never lives in local state — every selector reads from a hook.
  */
 import type { FootballUseCases } from '../application/useCases'
 import type { HistoryUseCases } from '../application/historyUseCase'
@@ -14,6 +15,7 @@ import { PredictionPanel } from '../ui/PredictionPanel'
 import { TeamGrid } from '../ui/TeamGrid'
 import { useHistory } from '../ui/hooks/useHistory'
 import { usePrediction } from '../ui/hooks/usePrediction'
+import { useTeamDetail } from '../ui/hooks/useTeamDetail'
 import { useTeams } from '../ui/hooks/useTeams'
 
 export interface AppProps {
@@ -27,7 +29,17 @@ export function App({ useCases, history }: AppProps): React.JSX.Element {
   const selectTeam = useTeamSelection((state) => state.selectTeam)
   const prediction = usePrediction(selectedTeamId, useCases)
   const historyState = useHistory(selectedTeamId, history)
+  const teamDetail = useTeamDetail(selectedTeamId, useCases)
   const hasSelection = selectedTeamId !== null
+  const selectedTeam =
+    selectedTeamId === null
+      ? null
+      : (teams.teams?.find((team) => team.id === selectedTeamId) ?? null)
+  const selectedTeamName = selectedTeam !== null ? selectedTeam.name : selectedTeamId
+  const detail = teamDetail.detail
+  const detailVenueLine = detail === null ? null : venueLine(detail.city, detail.stadium)
+  const detailRecordLine =
+    detail === null ? null : recordLine(detail.recordSummary, detail.standingPosition)
 
   // Record the produced prediction so the history panel can validate it later
   // against the real result (spec prediction-history: "WHEN the prediction is
@@ -61,13 +73,62 @@ export function App({ useCases, history }: AppProps): React.JSX.Element {
         </p>
       </header>
 
-      <TeamGrid
-        teams={teams.teams}
-        isLoading={teams.isLoading}
-        isError={teams.isError}
-        onRetry={teams.refetch}
-        onSelect={selectTeam}
-      />
+      {hasSelection ? (
+        <div className="mb-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => selectTeam(null)}
+              aria-label="Regresar a la selección de equipos"
+              className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            >
+              ← Regresar
+            </button>
+          </div>
+          {hasSelection && selectedTeam !== null && !teamDetail.isError && (
+            <div className="mt-4 rounded-xl border border-neutral-200 bg-white p-4">
+              {teamDetail.isLoading ? (
+                <div
+                  aria-label="Cargando detalle del equipo"
+                  className="h-24 w-full animate-pulse rounded-lg bg-neutral-100"
+                />
+              ) : (
+                <div className="flex items-center gap-4">
+                  {selectedTeam.crestUrl !== null ? (
+                    <img
+                      src={selectedTeam.crestUrl}
+                      alt={`Escudo de ${selectedTeam.name}`}
+                      className="h-12 w-12 object-contain"
+                    />
+                  ) : (
+                    <span
+                      aria-label="Escudo no disponible"
+                      className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-xl font-bold text-neutral-400"
+                    >
+                      {selectedTeam.name.charAt(0)}
+                    </span>
+                  )}
+                  <div className="flex flex-col gap-1">
+                    <h2 className="text-lg font-bold text-neutral-900">{selectedTeamName}</h2>
+                    <div className="flex flex-col gap-1 text-sm text-neutral-700">
+                      {detailVenueLine !== null && <p>{detailVenueLine}</p>}
+                      {detailRecordLine !== null && <p>{detailRecordLine}</p>}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <TeamGrid
+          teams={teams.teams}
+          isLoading={teams.isLoading}
+          isError={teams.isError}
+          onRetry={teams.refetch}
+          onSelect={selectTeam}
+        />
+      )}
 
       {Boolean(hasSelection) && (
         <section className="mt-8 grid gap-6 lg:grid-cols-2">
@@ -102,4 +163,23 @@ export function App({ useCases, history }: AppProps): React.JSX.Element {
       </section>
     </main>
   )
+}
+
+/** "Valledupar · Estadio Armando Maestre Pavajeau" (either side may be null). */
+function venueLine(city: string | null, stadium: string | null): string | null {
+  const cityPart = city
+  const stadiumPart = stadium === null ? null : `Estadio ${stadium}`
+  if (cityPart === null && stadiumPart === null) return null
+  return [cityPart, stadiumPart].filter((part): part is string => part !== null).join(' · ')
+}
+
+/** "Récord: 0G-1E-2P · 15.º en Liga BetPlay DIMAYOR" from the W-T-L summary. */
+function recordLine(recordSummary: string | null, standingPosition: number | null): string | null {
+  if (recordSummary === null) return null
+  const parts = recordSummary.split('-')
+  const summary =
+    parts.length === 3 ? `Récord: ${parts[0]}G-${parts[1]}E-${parts[2]}P` : `Récord: ${recordSummary}`
+  const standing =
+    standingPosition === null ? null : `${standingPosition}.º en Liga BetPlay DIMAYOR`
+  return standing === null ? summary : `${summary} · ${standing}`
 }

@@ -4,13 +4,14 @@
  * application layer stays free of any infrastructure import. Consumers (UI
  * hooks/composition root) talk to this surface, not to a concrete source.
  */
-import type { Fixture, MatchResult, Team } from '../domain/football/model'
+import type { Fixture, MatchResult, Team, TeamDetail } from '../domain/football/model'
 import type { FixtureRepository, TeamRepository } from './data/ports'
 
 export interface FootballUseCases {
   getTeamCatalog(): Promise<Team[]>
   getNextFixture(teamId: string): Promise<Fixture | null>
   getRecentResults(teamId: string): Promise<MatchResult[]>
+  getTeamDetail(teamId: string): Promise<TeamDetail | null>
 }
 
 export function createFootballUseCases(repos: {
@@ -28,6 +29,9 @@ export function createFootballUseCases(repos: {
     async getRecentResults(teamId) {
       const { results } = await repos.fixtures.getNextAndRecent(teamId)
       return results
+    },
+    async getTeamDetail(teamId) {
+      return repos.teams.getTeamDetail(teamId)
     },
   }
 }

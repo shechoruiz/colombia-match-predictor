@@ -14,7 +14,7 @@ import { createApiFootballClient } from '../infrastructure/api-football/client'
 import { createCachedFootballRepository } from '../infrastructure/api-football/cachedRepository'
 import { createApiFootballRepository } from '../infrastructure/api-football/repositories'
 import { createDailyBudget, type DailyBudget } from '../infrastructure/cache/dailyBudget'
-import { createTtlCache } from '../infrastructure/cache/ttlCache'
+import { createPersistentTtlCache } from '../infrastructure/cache/persistentTtlCache'
 import { loadApiConfig, type ApiConfig, type DataSourceKind } from '../infrastructure/config'
 import { createEspnClient } from '../infrastructure/espn/client'
 import { createEspnRepository } from '../infrastructure/espn/repositories'
@@ -50,7 +50,7 @@ export function createDataSources(config: ApiConfig = loadApiConfig()): AppDataS
 function createApiFootballSources(config: ApiConfig): AppDataSources {
   const client = createApiFootballClient(config)
   const source = createApiFootballRepository(client)
-  const cached = createCachedFootballRepository(source, createTtlCache(), defaultDailyBudget())
+  const cached = createCachedFootballRepository(source, createPersistentTtlCache(localStorage), defaultDailyBudget())
   return {
     kind: 'api-football',
     useCases: createFootballUseCases({ teams: cached, fixtures: cached }),
@@ -61,7 +61,7 @@ function createApiFootballSources(config: ApiConfig): AppDataSources {
 function createEspnSources(): AppDataSources {
   const client = createEspnClient()
   const source = createEspnRepository(client)
-  const cached = createCachedFootballRepository(source, createTtlCache())
+  const cached = createCachedFootballRepository(source, createPersistentTtlCache(localStorage))
   return {
     kind: 'espn',
     useCases: createFootballUseCases({ teams: cached, fixtures: cached }),

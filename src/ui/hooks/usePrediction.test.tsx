@@ -61,6 +61,7 @@ describe('usePrediction', () => {
         status: 'SCHEDULED' as const,
       })),
       getRecentResults: vi.fn(async () => results()),
+      getTeamDetail: vi.fn(async () => null),
     }
   }
 

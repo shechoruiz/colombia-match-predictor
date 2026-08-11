@@ -14,6 +14,8 @@ import type { EspnClient } from './client'
 import {
   parseScoreboardResponse,
   parseSummaryResponse,
+  parseTeamDetailCoreResponse,
+  parseTeamDetailSiteResponse,
   parseTeamsResponse,
   type ScoreboardEventApi,
   type SummaryCompetitionApi,
@@ -62,7 +64,33 @@ export function createEspnRepository(client: EspnClient): TeamRepository & Fixtu
       if (competition.status.type.name !== 'STATUS_FULL_TIME') return null
       return summaryToDomainResult(fixtureId, competition)
     },
+    async getTeamDetail(teamId) {
+      // The site host is the primary source (record + standing) and the core
+      // host the venue. Both resolve in parallel; the site schema tolerates a
+      // null standingSummary and the core schema a null venue (teams without a
+      // mapped venue), so only a genuinely malformed payload — or an upstream
+      // HTTP failure, surfaced as ApiError — rejects here.
+      const [siteRaw, coreRaw] = await Promise.all([
+        client.get(`/teams/${teamId}`),
+        client.get(`/teams/${teamId}`, {}, 'core'),
+      ])
+      const site = parseTeamDetailSiteResponse(siteRaw)
+      const core = parseTeamDetailCoreResponse(coreRaw)
+      return {
+        teamId,
+        city: core.venue?.address.city ?? null,
+        stadium: core.venue?.fullName ?? null,
+        recordSummary: site.team.record.items[0]?.summary ?? null,
+        standingPosition: standingPositionFromSummary(site.team.standingSummary),
+      }
+    },
   }
+}
+
+function standingPositionFromSummary(standingSummary: string | null): number | null {
+  if (standingSummary === null) return null
+  const position = Number.parseInt(standingSummary, 10)
+  return Number.isNaN(position) ? null : position
 }
 
 export function toDomainTeam(entry: TeamEntryApi): Team {

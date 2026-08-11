@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Fixture, MatchResult, Team } from '../domain/football/model'
+import type { Fixture, MatchResult, Team, TeamDetail } from '../domain/football/model'
 import type { FixtureRepository, NextAndRecent, TeamRepository } from './data/ports'
 import { createFootballUseCases } from './useCases'
 
@@ -7,6 +7,14 @@ const TEAMS: Team[] = [
   { id: '2893', name: 'Atlético Nacional', crestUrl: null },
   { id: '2900', name: 'Millonarios', crestUrl: null },
 ]
+
+const TEAM_DETAIL: TeamDetail = {
+  teamId: '2893',
+  city: 'Valledupar',
+  stadium: 'Armando Maestre Pavajeau',
+  recordSummary: '0-1-2',
+  standingPosition: 15,
+}
 
 const NEXT_FIXTURE: Fixture = {
   id: '6101',
@@ -21,7 +29,7 @@ const RESULTS: MatchResult[] = [
 ]
 
 function stubTeamRepository(teams: Team[]): TeamRepository {
-  return { getTeams: async () => teams }
+  return { getTeams: async () => teams, getTeamDetail: async () => null }
 }
 
 function stubFixtureRepository(feed: NextAndRecent): FixtureRepository {
@@ -72,5 +80,18 @@ describe('createFootballUseCases', () => {
     })
 
     await expect(useCases.getRecentResults('2900')).resolves.toEqual([])
+  })
+
+  it('getTeamDetail returns the detail from the injected team repository', async () => {
+    const teams: TeamRepository = {
+      getTeams: async () => TEAMS,
+      getTeamDetail: async () => TEAM_DETAIL,
+    }
+    const useCases = createFootballUseCases({
+      teams,
+      fixtures: stubFixtureRepository({ next: NEXT_FIXTURE, results: RESULTS }),
+    })
+
+    await expect(useCases.getTeamDetail('2893')).resolves.toEqual(TEAM_DETAIL)
   })
 })

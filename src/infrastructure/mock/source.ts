@@ -21,6 +21,11 @@ export function createMockSource(): MockDataSources {
       async getTeams() {
         return MOCK_TEAMS.map((team) => ({ ...team })).sort((a, b) => a.name.localeCompare(b.name))
       },
+      async getTeamDetail() {
+        // No venue/record data in the sample dataset: the detail block stays
+        // empty in mock mode rather than fabricating values.
+        return null
+      },
     },
     fixtures: {
       async getNextAndRecent(teamId) {

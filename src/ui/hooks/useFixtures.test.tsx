@@ -36,6 +36,7 @@ function createUseCases(overrides?: Partial<FootballUseCases>): FootballUseCases
         ? [{ fixtureId: '6001', kickoffUtc: '2026-07-12T23:00:00Z', homeGoals: 2, awayGoals: 1, outcome: '1' as const }]
         : [],
     ),
+    getTeamDetail: vi.fn(async () => null),
     ...overrides,
   }
 }

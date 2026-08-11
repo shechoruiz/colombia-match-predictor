@@ -111,4 +111,10 @@ describe('createMockSource', () => {
 
     await expect(source.fixtures.getResultById('9999')).resolves.toBeNull()
   })
+
+  it('reports no team detail (mock dataset has no venue/record data)', async () => {
+    const source = createMockSource()
+
+    await expect(source.teams.getTeamDetail('2900')).resolves.toBeNull()
+  })
 })

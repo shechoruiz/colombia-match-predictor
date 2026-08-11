@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { ValidationError } from '../../domain/errors'
-import { parseScoreboardResponse, parseSummaryResponse, parseTeamsResponse } from './schemas'
+import {
+  parseScoreboardResponse,
+  parseSummaryResponse,
+  parseTeamDetailCoreResponse,
+  parseTeamDetailSiteResponse,
+  parseTeamsResponse,
+} from './schemas'
 
 describe('parseTeamsResponse', () => {
   it('accepts a well-formed teams payload and returns the catalog', () => {
@@ -140,5 +146,66 @@ describe('parseSummaryResponse', () => {
 
   it('rejects a payload with an empty competitions list under header', () => {
     expect(() => parseSummaryResponse({ header: { competitions: [] } })).toThrow(ValidationError)
+  })
+})
+
+describe('parseTeamDetailSiteResponse', () => {
+  it('accepts a well-formed site detail payload with a record and standing', () => {
+    const detail = parseTeamDetailSiteResponse({
+      team: {
+        record: { items: [{ description: 'Overall Record', summary: '0-1-2' }] },
+        standingSummary: '15th in Colombian Primera A',
+      },
+    })
+    expect(detail.team.record.items[0]?.summary).toBe('0-1-2')
+    expect(detail.team.standingSummary).toBe('15th in Colombian Primera A')
+  })
+
+  it('accepts an empty record items list and a null standingSummary', () => {
+    const detail = parseTeamDetailSiteResponse({
+      team: { record: { items: [] }, standingSummary: null },
+    })
+    expect(detail.team.record.items).toEqual([])
+    expect(detail.team.standingSummary).toBeNull()
+  })
+
+  it('rejects a payload without the team key', () => {
+    expect(() => parseTeamDetailSiteResponse({ record: { items: [] } })).toThrow(ValidationError)
+  })
+
+  it('rejects a record item without a summary', () => {
+    expect(() =>
+      parseTeamDetailSiteResponse({
+        team: { record: { items: [{ description: 'Overall Record' }] }, standingSummary: null },
+      }),
+    ).toThrow(ValidationError)
+  })
+})
+
+describe('parseTeamDetailCoreResponse', () => {
+  it('accepts a payload with a venue and city', () => {
+    const detail = parseTeamDetailCoreResponse({
+      venue: {
+        fullName: 'Armando Maestre Pavajeau',
+        address: { city: 'Valledupar', country: 'Colombia' },
+      },
+    })
+    expect(detail.venue?.fullName).toBe('Armando Maestre Pavajeau')
+    expect(detail.venue?.address.city).toBe('Valledupar')
+  })
+
+  it('accepts a null venue (team without a mapped venue)', () => {
+    const detail = parseTeamDetailCoreResponse({ venue: null })
+    expect(detail.venue).toBeNull()
+  })
+
+  it('rejects a payload without the venue key', () => {
+    expect(() => parseTeamDetailCoreResponse({ address: { city: 'Valledupar' } })).toThrow(ValidationError)
+  })
+
+  it('rejects a venue without a city in its address', () => {
+    expect(() =>
+      parseTeamDetailCoreResponse({ venue: { fullName: 'Armando Maestre Pavajeau', address: {} } }),
+    ).toThrow(ValidationError)
   })
 })

@@ -59,6 +59,34 @@ export const summaryResponseSchema = z.object({
 
 export type SummaryCompetitionApi = z.infer<typeof summaryCompetitionSchema>
 
+/**
+ * Team detail from the site API (GET /teams/{id}): the W-T-L record and the
+ * human-readable standing summary. Extra fields are ignored so the shape stays
+ * minimal.
+ */
+export const teamDetailSiteSchema = z.looseObject({
+  team: z.object({
+    record: z.object({
+      items: z.array(z.object({ summary: z.string() })),
+    }),
+    standingSummary: z.string().nullable(),
+  }),
+})
+
+export type TeamDetailSiteApi = z.infer<typeof teamDetailSiteSchema>
+
+/** Team detail from the core API (GET /teams/{id}): venue name and city. */
+export const teamDetailCoreSchema = z.looseObject({
+  venue: z
+    .object({
+      fullName: z.string(),
+      address: z.object({ city: z.string() }),
+    })
+    .nullable(),
+})
+
+export type TeamDetailCoreApi = z.infer<typeof teamDetailCoreSchema>
+
 function parseResponse<S extends z.ZodType<unknown, unknown>>(source: string, raw: unknown, schema: S): z.output<S> {
   const parsed = schema.safeParse(raw)
   if (!parsed.success) {
@@ -85,4 +113,12 @@ export function parseSummaryResponse(raw: unknown): SummaryCompetitionApi {
     throw new ValidationError('espn summary response has no competitions')
   }
   return competition
+}
+
+export function parseTeamDetailSiteResponse(raw: unknown): TeamDetailSiteApi {
+  return parseResponse('espn team detail (site)', raw, teamDetailSiteSchema)
+}
+
+export function parseTeamDetailCoreResponse(raw: unknown): TeamDetailCoreApi {
+  return parseResponse('espn team detail (core)', raw, teamDetailCoreSchema)
 }

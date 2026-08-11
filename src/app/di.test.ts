@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach } from 'vitest'
 import { createDataSources, selectDataSourceKind } from './di'
 
 describe('selectDataSourceKind', () => {
@@ -20,6 +20,10 @@ describe('selectDataSourceKind', () => {
 })
 
 describe('createDataSources', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
   it('composes an ESPN-backed source by default and serves the catalog (MSW intercepts the proxy)', async () => {
     const sources = createDataSources({ apiFootballKey: undefined, theSportsDbKey: undefined })
 

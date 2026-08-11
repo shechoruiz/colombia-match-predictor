@@ -297,3 +297,103 @@ describe('createEspnRepository.getResultById', () => {
     await expect(repo.getResultById('1')).rejects.toThrow(ValidationError)
   })
 })
+
+describe('createEspnRepository.getTeamDetail', () => {
+  /** Handler that serves the site host (record) or the core host (venue). */
+  function detailHandler(venue: unknown, standingSummary: string | null, recordSummary: string) {
+    return http.get(ESPN_PROXY_URL, ({ request }) => {
+      const url = new URL(request.url)
+      if (url.searchParams.get('host') === 'core') {
+        return HttpResponse.json({ venue })
+      }
+      return HttpResponse.json({
+        team: {
+          record: { items: [{ description: 'Overall Record', summary: recordSummary }] },
+          standingSummary,
+        },
+      })
+    })
+  }
+
+  it('maps the site + core payloads into a TeamDetail', async () => {
+    server.use(
+      detailHandler(
+        { fullName: 'Armando Maestre Pavajeau', address: { city: 'Valledupar', country: 'Colombia' } },
+        '15th in Colombian Primera A',
+        '0-1-2',
+      ),
+    )
+
+    const detail = await repo.getTeamDetail('9761')
+
+    expect(detail).toEqual({
+      teamId: '9761',
+      city: 'Valledupar',
+      stadium: 'Armando Maestre Pavajeau',
+      recordSummary: '0-1-2',
+      standingPosition: 15,
+    })
+  })
+
+  it('keeps city and stadium null when the core venue is null', async () => {
+    server.use(detailHandler(null, '3rd in Colombian Primera A', '2-0-0'))
+
+    const detail = await repo.getTeamDetail('2893')
+
+    expect(detail).toEqual({
+      teamId: '2893',
+      city: null,
+      stadium: null,
+      recordSummary: '2-0-0',
+      standingPosition: 3,
+    })
+  })
+
+  it('reports a null standing position when the standing summary has no number', async () => {
+    server.use(
+      detailHandler(
+        { fullName: 'Metropolitano', address: { city: 'Barranquilla' } },
+        'Unranked',
+        '1-0-0',
+      ),
+    )
+
+    const detail = await repo.getTeamDetail('2900')
+
+    expect(detail?.standingPosition).toBeNull()
+    expect(detail?.recordSummary).toBe('1-0-0')
+  })
+
+  it('reports a null record when the site has no record items', async () => {
+    server.use(
+      http.get(ESPN_PROXY_URL, ({ request }) => {
+        const url = new URL(request.url)
+        if (url.searchParams.get('host') === 'core') {
+          return HttpResponse.json({ venue: null })
+        }
+        return HttpResponse.json({ team: { record: { items: [] }, standingSummary: null } })
+      }),
+    )
+
+    const detail = await repo.getTeamDetail('2900')
+
+    expect(detail).toEqual({
+      teamId: '2900',
+      city: null,
+      stadium: null,
+      recordSummary: null,
+      standingPosition: null,
+    })
+  })
+
+  it('surfaces a typed ApiError when the site host 404s an unknown team id', async () => {
+    server.use(
+      http.get(ESPN_PROXY_URL, ({ request }) => {
+        const url = new URL(request.url)
+        if (url.searchParams.get('host') !== 'core') return new HttpResponse(null, { status: 404 })
+        return HttpResponse.json({ venue: null })
+      }),
+    )
+    await expect(repo.getTeamDetail('9999')).rejects.toThrow(ApiError)
+  })
+})
