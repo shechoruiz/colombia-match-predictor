@@ -17,7 +17,7 @@ export function TeamCard({ team, onSelect }: TeamCardProps): React.JSX.Element {
     <button
       type="button"
       onClick={() => onSelect(team.id)}
-      className="flex flex-col items-center gap-2 rounded-xl border border-neutral-200 bg-white p-3 transition hover:border-neutral-400 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-blue-600"
+      className="flex flex-col items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white p-3 transition hover:border-neutral-400 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-blue-600"
     >
       {team.crestUrl !== null ? (
         <img src={team.crestUrl} alt={crestLabel} className="h-16 w-16 object-contain" />

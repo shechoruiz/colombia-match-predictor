@@ -32,7 +32,13 @@ export function App({ useCases, history }: AppProps): React.JSX.Element {
   // Record the produced prediction so the history panel can validate it later
   // against the real result (spec prediction-history: "WHEN the prediction is
   // rendered THEN a record is persisted"). Dedupe by fixture id makes this
-  // idempotent across re-renders.
+  // idempotent across re-renders. The deps are primitive values (not the
+  // prediction object, which is a fresh reference every render) so the effect
+  // only re-runs when the fixture or its predicted outcome actually change —
+  // otherwise recording would invalidate history → refetch → re-render → loop.
+  const recordedFixtureId = prediction.nextFixture?.id
+  const recordedKickoffUtc = prediction.nextFixture?.kickoffUtc
+  const recordedOutcome = prediction.prediction?.outcome
   useEffect(() => {
     const fixture = prediction.nextFixture
     const produced = prediction.prediction
@@ -44,7 +50,7 @@ export function App({ useCases, history }: AppProps): React.JSX.Element {
       kickoffUtc: fixture.kickoffUtc,
       predictedOutcome: produced.outcome,
     })
-  }, [prediction.nextFixture, prediction.prediction, historyState.recordPrediction])
+  }, [recordedFixtureId, recordedKickoffUtc, recordedOutcome, historyState.recordPrediction])
 
   return (
     <main className="mx-auto max-w-5xl min-h-screen bg-neutral-50 px-4 py-6 text-neutral-900">

@@ -90,6 +90,16 @@ describe('App', () => {
     expect(history.recordPrediction).toHaveBeenCalled()
   })
 
+  it('records a prediction exactly once per fixture, not on every render', async () => {
+    const history = createHistory()
+    renderApp(createUseCases(), history)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Atlético Nacional/ }))
+    await screen.findByText(/Marcador:/)
+    await waitFor(() => expect(history.recordPrediction).toHaveBeenCalledTimes(1))
+  })
+
   it('renders the team grid and an empty prediction before any selection', async () => {
     renderApp(createUseCases())
     await waitFor(() => expect(screen.getByText('Atlético Nacional')).toBeInTheDocument())
